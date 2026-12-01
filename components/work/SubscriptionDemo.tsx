@@ -1,23 +1,26 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, Clock3, RotateCcw } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock3 } from 'lucide-react';
 import {
   advanceSubscriptionClock,
   createSubscriptionClock,
   DAY,
   MONTHLY_PRICE,
-  type Scenario,
 } from '@/lib/subscription-clock';
 import './subscription-demo.css';
 
-const date = (value: number) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(value);
+const calendar = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const fullDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 const statusNames = {
   trialing: 'Free trial',
   active: 'Active',
@@ -31,207 +34,195 @@ const eventNames = {
 
 export default function SubscriptionDemo() {
   const [clock, setClock] = useState(() => createSubscriptionClock());
-  const [showHistory, setShowHistory] = useState(false);
+  const [target, setTarget] = useState('next');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [turning, setTurning] = useState(false);
   const finished = clock.now >= clock.end;
-  const history = [...clock.events].reverse();
-  const visibleEvents = showHistory ? history : history.slice(0, 4);
   const nextDate = Math.min(clock.nextAt, clock.end);
-  const daysAway = Math.ceil((nextDate - clock.now) / DAY);
+  const nextLabel =
+    clock.nextAt > clock.end ? 'Simulation ends' : eventNames[clock.nextEvent];
+  const destinations = [
+    { value: 'next', label: nextLabel, at: nextDate },
+    ...[1, 7]
+      .map((days) => ({
+        value: String(days),
+        label: days === 1 ? 'In 1 day' : 'In 7 days',
+        at: clock.now + days * DAY,
+      }))
+      .filter(({ at }) => at < clock.end && at !== nextDate),
+  ];
+  const destination =
+    destinations.find(({ value }) => value === target) ?? destinations[0];
+  const latestEvent = clock.events[clock.events.length - 1];
+  const earlierEvents = clock.events.slice(0, -1).reverse();
+  const paid = clock.paidInvoices * MONTHLY_PRICE;
 
-  const advance = (to: number) => {
-    setClock((current) => advanceSubscriptionClock(current, to));
-  };
-  const reset = (scenario: Scenario = clock.scenario) => {
+  function advance() {
+    setClock((current) => advanceSubscriptionClock(current, destination.at));
+    setTarget('next');
+    setTurning(
+      window.matchMedia('(prefers-reduced-motion: no-preference)').matches,
+    );
+  }
+
+  function reset(scenario = clock.scenario) {
     setClock(createSubscriptionClock(scenario));
-    setShowHistory(false);
-  };
+    setTarget('next');
+    setHistoryOpen(false);
+    setTurning(false);
+  }
 
   return (
     <details
       className="subscription-demo"
       onToggle={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.currentTarget.open) {
           event.currentTarget.scrollIntoView({
             block: 'start',
             behavior: 'instant',
           });
+        } else {
+          setTurning(false);
         }
       }}
     >
       <summary>
-        <span className="subscription-demo-icon">
-          <Clock3 size={18} />
-        </span>
-        <span>
-          <strong>Try the subscription clock</strong>
-          <span>Fast-forward a fictional subscription.</span>
-        </span>
-        <ChevronDown className="subscription-demo-chevron" size={18} />
+        <Clock3 size={20} aria-hidden="true" />
+        <strong>Try the subscription clock</strong>
+        <ChevronDown
+          className="subscription-demo-chevron"
+          size={16}
+          aria-hidden="true"
+        />
       </summary>
       <section
         className="subscription-demo-body"
         aria-label="Subscription clock demo"
       >
-        <div className="subscription-demo-intro">
-          <span className="subscription-demo-label">INTERACTIVE DEMO</span>
-          <h5>Move the clock. See what happens.</h5>
-          <p>
-            Inspired by the clock-advancement feature I worked on. This
-            fictional example runs entirely in your browser.
-          </p>
-        </div>
-        <fieldset className="subscription-scenarios">
-          <legend>Choose a scenario</legend>
-          <label>
-            <input
-              type="radio"
-              name="subscription-scenario"
-              value="success"
-              checked={clock.scenario === 'success'}
-              onChange={() => reset('success')}
-            />
-            Successful payments
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="subscription-scenario"
-              value="retry"
-              checked={clock.scenario === 'retry'}
-              onChange={() => reset('retry')}
-            />
-            Failed payment + retry
-          </label>
-          <p>Changing the scenario restarts the demo.</p>
-        </fieldset>
+        <p className="subscription-plan">
+          Fictional plan · S${MONTHLY_PRICE}/month after a 7-day trial
+        </p>
         <div className="subscription-clock-face">
+          <span className="subscription-dial" aria-hidden="true">
+            <span
+              key={clock.now}
+              className="subscription-dial-hands"
+              data-turning={turning}
+              onAnimationEnd={() => setTurning(false)}
+            />
+          </span>
           <div>
-            <span className="subscription-demo-label">
-              SIMULATED DATE · 09:00 UTC
-            </span>
+            <span className="subscription-caption">Simulated date</span>
             <time dateTime={new Date(clock.now).toISOString()}>
-              {date(clock.now)}
+              {fullDate.format(clock.now)}
             </time>
           </div>
-          <button className="subscription-reset" onClick={() => reset()}>
-            <RotateCcw size={14} aria-hidden="true" /> Reset demo
-          </button>
         </div>
-        <div className="subscription-clock-progress" aria-hidden="true">
+        <div className="subscription-state">
           <span
-            style={{
-              width: `${((clock.now - clock.start) / (clock.end - clock.start)) * 100}%`,
-            }}
-          />
+            className={`subscription-status subscription-status-${clock.status}`}
+          >
+            {statusNames[clock.status]}
+          </span>
+          <span>S${paid} paid</span>
         </div>
-        <div className="subscription-account">
-          <span>Alex · Studio plan</span>
-          <span>S$12 / month · 7-day free trial</span>
-        </div>
-        <dl className="subscription-stats">
-          <div>
-            <dt>Subscription</dt>
-            <dd
-              className={`subscription-status subscription-status-${clock.status}`}
+
+        {finished ? (
+          <p className="subscription-complete">
+            Six-month simulation complete. Reset to run it again.
+          </p>
+        ) : (
+          <div className="subscription-clock-actions">
+            <label>
+              <span className="subscription-caption">Advance to</span>
+              <select
+                value={destination.value}
+                onChange={(event) => setTarget(event.currentTarget.value)}
+              >
+                {destinations.map(({ value, label, at }) => (
+                  <option key={value} value={value}>
+                    {label} · {calendar.format(at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="subscription-advance"
+              onClick={advance}
             >
-              <i aria-hidden="true" />
-              {statusNames[clock.status]}
-            </dd>
+              Advance clock <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
-          <div>
-            <dt>Total paid</dt>
-            <dd>
-              S${clock.paidInvoices * MONTHLY_PRICE}
-              <span>
-                {' '}
-                · {clock.paidInvoices} paid{' '}
-                {clock.paidInvoices === 1 ? 'invoice' : 'invoices'}
-              </span>
-            </dd>
+        )}
+        <output className="sr-only" aria-live="polite" aria-atomic="true">
+          {fullDate.format(clock.now)}. {statusNames[clock.status]}. S${paid}{' '}
+          paid. Latest event: {latestEvent.title}.
+          {finished && ' Simulation complete.'}
+        </output>
+
+        <div className="subscription-activity">
+          <h5 className="subscription-caption">Latest activity</h5>
+          <div className="subscription-event" data-tone={latestEvent.tone}>
+            <strong>{latestEvent.title}</strong>
+            <time dateTime={new Date(latestEvent.at).toISOString()}>
+              {calendar.format(latestEvent.at)}
+            </time>
+            <p>{latestEvent.detail}</p>
           </div>
-        </dl>
-        <div className="subscription-next-event">
-          <span>{finished ? 'Demo complete' : 'Coming up'}</span>
-          <strong>
-            {finished
-              ? 'You explored 6 months.'
-              : `${clock.nextAt > clock.end ? 'End of demo' : eventNames[clock.nextEvent]} · ${date(nextDate)}`}
-          </strong>
-          {!finished && (
-            <span>
-              {daysAway} {daysAway === 1 ? 'day' : 'days'} away
-            </span>
+          {earlierEvents.length > 0 && (
+            <details
+              className="subscription-history"
+              open={historyOpen}
+              onToggle={(event) => setHistoryOpen(event.currentTarget.open)}
+            >
+              <summary>Earlier events ({earlierEvents.length})</summary>
+              <ol aria-label="Earlier subscription events">
+                {earlierEvents.map((event) => (
+                  <li
+                    key={event.id}
+                    className="subscription-event"
+                    data-tone={event.tone}
+                  >
+                    <strong>{event.title}</strong>
+                    <time dateTime={new Date(event.at).toISOString()}>
+                      {calendar.format(event.at)}
+                    </time>
+                    <p>{event.detail}</p>
+                  </li>
+                ))}
+              </ol>
+            </details>
           )}
         </div>
-        <fieldset className="subscription-clock-actions">
-          <legend className="sr-only">Advance the subscription clock</legend>
-          <button
-            className="subscription-advance"
-            disabled={finished}
-            onClick={() => advance(nextDate)}
-          >
-            Next event <ArrowRight size={15} aria-hidden="true" />
-          </button>
-          <button disabled={finished} onClick={() => advance(clock.now + DAY)}>
-            +1 day
-          </button>
-          <button
-            disabled={finished}
-            onClick={() => advance(clock.now + 7 * DAY)}
-          >
-            +7 days
-          </button>
-        </fieldset>
-        <p className="subscription-explanation">
-          Advancing time checks for due events and processes them in order.
-          Retry payments keep the original monthly renewal date.
-        </p>
-        <output className="sr-only" aria-live="polite" aria-atomic="true">
-          {date(clock.now)}. {statusNames[clock.status]}. S$
-          {clock.paidInvoices * MONTHLY_PRICE} paid.{' '}
-          {clock.events[clock.events.length - 1].title}.
-          {finished
-            ? ' Demo complete. Reset to try again.'
-            : ` Next: ${clock.nextAt > clock.end ? 'End of demo' : eventNames[clock.nextEvent]} on ${date(nextDate)}.`}
-        </output>
-        <div className="subscription-history-heading">
-          <h6>Event history</h6>
-          <span>
-            Newest first · {clock.events.length}{' '}
-            {clock.events.length === 1 ? 'event' : 'events'}
-          </span>
-        </div>
-        <ol className="subscription-events" aria-label="Subscription events">
-          {visibleEvents.map((event) => (
-            <li
-              key={event.id}
-              className={`subscription-event subscription-event-${event.tone}`}
+        <div className="subscription-options">
+          <label>
+            <span className="subscription-caption">Scenario</span>
+            <select
+              value={clock.scenario}
+              aria-describedby="subscription-scenario-hint"
+              onChange={(event) =>
+                reset(
+                  event.currentTarget.value === 'retry' ? 'retry' : 'success',
+                )
+              }
             >
-              <i aria-hidden="true" />
-              <div>
-                <time dateTime={new Date(event.at).toISOString()}>
-                  {date(event.at)}
-                </time>
-                <strong>{event.title}</strong>
-                <p>{event.detail}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        {history.length > 4 && (
+              <option value="success">Successful payments</option>
+              <option value="retry">Failed payment + retry</option>
+            </select>
+          </label>
+          <span className="sr-only" id="subscription-scenario-hint">
+            Changing the scenario resets the clock.
+          </span>
           <button
-            className="subscription-history-toggle"
-            onClick={() => setShowHistory(!showHistory)}
-            aria-expanded={showHistory}
+            type="button"
+            className="subscription-reset"
+            onClick={() => reset()}
           >
-            {showHistory
-              ? 'Show latest 4 events'
-              : `Show ${history.length - 4} earlier ${history.length - 4 === 1 ? 'event' : 'events'}`}
+            Reset clock
           </button>
-        )}
-        <p className="subscription-demo-footnote">
-          Illustrative rules and fictional data; no real payments are made.
-        </p>
+        </div>
       </section>
     </details>
   );

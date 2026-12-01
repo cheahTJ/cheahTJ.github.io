@@ -13,11 +13,10 @@ implementation or connecting to any payment service.
 - **Failed payment + retry** declines the first payment, then settles the same
   invoice two days later. Later payments succeed. The renewal date stays anchored
   to the original billing day.
-- **Next event**, **+1 day** and **+7 days** advance the simulated clock. All events
-  crossed by a jump are processed in order. Nothing runs against real-world time.
+- Choose the next scheduled event, one day or seven days in **Advance to**, then
+  select **Advance clock**. Events crossed by a jump are processed in order.
 - Each run is capped at six months. Changing scenario or resetting starts fresh.
-- Event history is newest first, initially showing the latest four events. Earlier
-  events can be expanded. No data is persisted or sent to a server.
+- The latest event is shown first, with earlier activity available on demand.
 
 ## Structure and checks
 
@@ -28,9 +27,9 @@ Group. Tests cover trial boundaries, retries, event ordering, monthly date
 clamping, long jumps, reset and duplicate-charge prevention.
 
 The existing Base UI work dialog handles focus and Escape dismissal. The demo
-uses a native disclosure and radio group, visible focus indicators, text labels
-for status, an accessible announcement after time changes, and no automatic
-animation. Opening the demo brings it into view; the work window’s close bar stays
+uses a native disclosures and selects, visible focus indicators, text labels
+for status, an accessible announcement after time changes, and a single clock-hand turn on
+each advance when reduced motion is off. Opening the demo brings it into view; the work window’s close bar stays
 visible while it is open. Its primary clock control becomes full-width on small
 screens.
 
