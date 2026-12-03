@@ -56,6 +56,26 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+function ChapterPhase({
+  index,
+  inline = false,
+}: {
+  index: number;
+  inline?: boolean;
+}) {
+  return (
+    <div
+      className={inline ? 'day-phase day-phase-inline' : 'day-phase'}
+      data-phase={index}
+    >
+      <span className="phase-symbol" aria-hidden="true" />
+      <span>
+        {hours[index]} <b>{phases[index]}</b>
+      </span>
+    </div>
+  );
+}
+
 export default function Home() {
   const [work, setWork] = useState(false);
   const [selected, setSelected] = useState('0');
@@ -126,6 +146,11 @@ export default function Home() {
     const sections = [
       ...document.querySelectorAll<HTMLElement>('.story-chapter'),
     ];
+    const story = sections[0].parentElement;
+    const usesFlowLayout = () =>
+      story &&
+      getComputedStyle(story).getPropertyValue('--chapter-flow').trim() === '1';
+    let flowLayout = usesFlowLayout();
     let raf = 0;
     const update = () => {
       raf = 0;
@@ -144,6 +169,13 @@ export default function Home() {
       sections.forEach((s, i) => {
         const copy = s.querySelector<HTMLElement>('.chapter-content');
         if (!copy) return;
+        if (flowLayout) {
+          copy.style.removeProperty('opacity');
+          copy.style.removeProperty('visibility');
+          copy.style.removeProperty('--copy-y');
+          copy.inert = false;
+          return;
+        }
         const opacity = i === index ? 1 - smooth(0.57, 0.86, u) : 0;
         copy.style.opacity = String(opacity);
         copy.style.visibility = opacity > 0.005 ? 'visible' : 'hidden';
@@ -158,14 +190,18 @@ export default function Home() {
     const scroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
+    const resize = () => {
+      flowLayout = usesFlowLayout();
+      scroll();
+    };
     raf = requestAnimationFrame(update);
     window.addEventListener('scroll', scroll, { passive: true });
-    window.addEventListener('resize', scroll);
+    window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(motionFrame);
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', scroll);
-      window.removeEventListener('resize', scroll);
+      window.removeEventListener('resize', resize);
       media.removeEventListener('change', change);
     };
   }, []);
@@ -196,16 +232,7 @@ export default function Home() {
         controls={controls}
         onOpenWork={() => setWork(true)}
       />
-      <div
-        className="day-phase"
-        data-phase={active}
-        aria-label={`${hours[active]}, ${phases[active]}`}
-      >
-        <span className="phase-symbol" aria-hidden="true" />
-        <span>
-          {hours[active]} <b>{phases[active]}</b>
-        </span>
-      </div>
+      <ChapterPhase index={active} />
       <main className="day-story">
         <section
           className="story-chapter morning"
@@ -213,6 +240,7 @@ export default function Home() {
           aria-label="Morning at my desk"
         >
           <div className="chapter-content">
+            <ChapterPhase index={0} inline />
             <div className="chapter-copy hero-copy">
               <p className="eyebrow">A DAY IN MY WORLD</p>
               <h1>
@@ -245,6 +273,7 @@ export default function Home() {
           aria-label="Afternoon on the trail"
         >
           <div className="chapter-content">
+            <ChapterPhase index={1} inline />
             <div className="chapter-copy">
               <h2>
                 I love
@@ -285,6 +314,7 @@ export default function Home() {
           aria-label="Squash court"
         >
           <div className="chapter-content">
+            <ChapterPhase index={2} inline />
             <div className="chapter-copy">
               <h2>
                 Finding
@@ -319,6 +349,7 @@ export default function Home() {
           aria-label="Tottenham Hotspur Stadium"
         >
           <div className="chapter-content">
+            <ChapterPhase index={3} inline />
             <div className="chapter-copy stadium-copy">
               <h2>
                 {roof ? (
@@ -374,6 +405,7 @@ export default function Home() {
           aria-label="My Funko Pop and watch collections"
         >
           <div className="chapter-content">
+            <ChapterPhase index={4} inline />
             <div className="collection-heading">
               <h2>
                 Little things in life<span>.</span>
@@ -432,6 +464,7 @@ export default function Home() {
           aria-label="Connect with Tze Juen"
         >
           <div className="chapter-content contact-content">
+            <ChapterPhase index={5} inline />
             <div className="contact-intro">
               <Image
                 unoptimized

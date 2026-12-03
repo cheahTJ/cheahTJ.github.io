@@ -1509,3 +1509,202 @@ h2 span {
     padding-bottom: 8px;
   }
 }
+
+.day-phase-inline {
+  display: none;
+}
+
+/* Leave room for the fixed time label in the pinned phone layout. */
+@media (max-width: 900px) {
+  .chapter-copy,
+  .hero-copy,
+  .collection-heading,
+  .spurs[data-entered='true'] .stadium-copy {
+    top: max(120px, 15%);
+  }
+
+  .contact-content {
+    padding-top: max(120px, 14svh);
+  }
+}
+
+/* Give touch navigation its own row below the story controls. */
+@media (max-width: 640px),
+  (max-width: 900px) and (max-height: 740px),
+  (max-height: 540px) {
+  .day-hour {
+    display: none;
+  }
+
+  .day-rail {
+    top: auto;
+    right: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: row;
+    gap: 0;
+    padding: 0 1px;
+    border: 1px solid #ffffff38;
+    border-radius: 30px;
+    background: #0b1728f5;
+  }
+
+  .day-rail nav {
+    flex-direction: row;
+  }
+
+  .day-rail nav a,
+  .motion-toggle {
+    width: min(44px, calc((100vw - 26px) / 7));
+    height: 44px;
+  }
+
+  .motion-toggle {
+    border: 0;
+  }
+
+  .rail-label {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) and (min-height: 741px) {
+  .chapter-bottom,
+  .contact footer {
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 641px) and (max-height: 540px) {
+  .day-rail {
+    left: auto;
+    right: var(--compact-gutter);
+    transform: none;
+  }
+}
+
+/* Short webviews and landscape screens need room for copy to scroll. */
+@media (max-width: 900px) and (max-height: 740px), (max-height: 540px) {
+  :root {
+    --compact-gutter: clamp(18px, 6vw, 40px);
+    --compact-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .day-header {
+    height: 64px;
+    padding-inline: var(--compact-gutter);
+    background: linear-gradient(#0a1425f5, #0a1425c8 70%, transparent);
+  }
+
+  .day-story {
+    --chapter-flow: 1;
+    padding-bottom: var(--compact-bottom);
+  }
+
+  .story-chapter {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .chapter-content {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    min-height: inherit;
+    padding: 78px var(--compact-gutter) var(--compact-bottom);
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    will-change: auto;
+  }
+
+  .day-phase:not(.day-phase-inline) {
+    display: none;
+  }
+
+  .day-phase-inline {
+    position: static;
+    display: flex;
+    margin-bottom: 12px;
+    align-self: flex-start;
+  }
+
+  .chapter-copy,
+  .collection-heading {
+    position: static;
+    width: auto;
+    max-width: 520px;
+    padding: 0;
+    text-align: left;
+  }
+
+  .chapter-copy h1,
+  .chapter-copy h2,
+  .collection-heading h2,
+  .contact h2 {
+    font-size: clamp(38px, 11vw, 54px);
+  }
+
+  .collection-heading h2 {
+    padding: 0;
+  }
+
+  .chapter-copy .lead {
+    margin-top: 14px;
+  }
+
+  .chapter-copy .outline-action,
+  .chapter-copy .primary-action {
+    margin-top: 16px;
+  }
+
+  .chapter-bottom {
+    position: static;
+    margin-top: auto;
+    padding-top: clamp(70px, 14svh, 110px);
+    gap: 12px;
+  }
+
+  .collection-controls {
+    position: static;
+    column-gap: 12px;
+    margin-top: clamp(120px, 30svh, 200px);
+  }
+
+  .collection .chapter-bottom {
+    padding-top: 12px;
+  }
+
+  .contact-content {
+    padding-bottom: 16px;
+  }
+
+  .contact-intro {
+    margin-bottom: 16px;
+  }
+
+  .contact-links {
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .contact footer {
+    position: static;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 24px;
+    gap: 12px;
+  }
+
+  .contact footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .scene-stage[data-chapter='3']:after {
+    background: linear-gradient(180deg, #091728e8, #09172880 57%, #09172850);
+  }
+}
