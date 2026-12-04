@@ -280,12 +280,12 @@ svg {
 }
 .chapter-copy {
   position: absolute;
-  top: 23%;
+  top: max(146px, 23%);
   left: 8%;
   max-width: 470px;
 }
 .hero-copy {
-  top: 22%;
+  top: max(146px, 22%);
   max-width: 530px;
 }
 .eyebrow {
@@ -472,7 +472,7 @@ h2 span {
 }
 .collection-heading {
   position: absolute;
-  top: 15%;
+  top: max(146px, 15%);
   width: 100%;
   text-align: center;
 }
@@ -1133,7 +1133,7 @@ h2 span {
 }
 @media (max-height: 730px) and (min-width: 901px) {
   .chapter-copy {
-    top: 19%;
+    top: max(146px, 19%);
   }
   h1,
   h2 {
@@ -1150,7 +1150,7 @@ h2 span {
     font-size: 14px;
   }
   .collection-heading {
-    top: 14%;
+    top: max(146px, 14%);
   }
   .collection-heading h2 {
     font-size: 58px;
@@ -1277,7 +1277,7 @@ h2 span {
   }
 }
 
-/* Time remains visible while chapter copy dissolves out. */
+/* Time remains visible while pinned chapter copy fades out. */
 .day-phase {
   position: fixed;
   left: 8%;
@@ -1363,7 +1363,7 @@ h2 span {
 
 /* Match view keeps controls readable while opening the pitch to the visitor. */
 .spurs[data-entered='true'] .stadium-copy {
-  top: 17%;
+  top: max(146px, 17%);
   max-width: 600px;
 }
 .spurs[data-entered='true'] .stadium-copy h2 {
@@ -1528,18 +1528,43 @@ h2 span {
   }
 }
 
-/* Give touch navigation its own row below the story controls. */
+/* On phones and shallow windows the chapter navigation is part of the top chrome. */
 @media (max-width: 640px),
   (max-width: 900px) and (max-height: 740px),
-  (max-height: 540px) {
-  .day-hour {
+  (max-height: 640px) {
+  :root {
+    --compact-gutter: clamp(18px, 6vw, 40px);
+    --compact-header: 108px;
+  }
+
+  html {
+    scroll-padding-block: var(--compact-header) 16px;
+  }
+
+  .story-chapter {
+    /* Chapter anchors align the section rather than adding the header twice. */
+    scroll-margin-top: calc(-1 * var(--compact-header));
+  }
+
+  .day-header {
+    height: var(--compact-header);
+    align-items: flex-start;
+    padding: 10px var(--compact-gutter) 0;
+    background: linear-gradient(#0a1425 92%, #0a142500);
+  }
+
+  .day-header .signature {
+    font-size: 36px;
+  }
+
+  .day-hour,
+  .rail-label {
     display: none;
   }
 
   .day-rail {
-    top: auto;
+    top: 54px;
     right: auto;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
     flex-direction: row;
@@ -1547,7 +1572,8 @@ h2 span {
     padding: 0 1px;
     border: 1px solid #ffffff38;
     border-radius: 30px;
-    background: #0b1728f5;
+    background: #142235;
+    z-index: 21;
   }
 
   .day-rail nav {
@@ -1556,7 +1582,7 @@ h2 span {
 
   .day-rail nav a,
   .motion-toggle {
-    width: min(44px, calc((100vw - 26px) / 7));
+    width: min(44px, calc((100vw - 34px) / 7));
     height: 44px;
   }
 
@@ -1564,42 +1590,9 @@ h2 span {
     border: 0;
   }
 
-  .rail-label {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) and (min-height: 741px) {
-  .chapter-bottom,
-  .contact footer {
-    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-@media (min-width: 641px) and (max-height: 540px) {
-  .day-rail {
-    left: auto;
-    right: var(--compact-gutter);
-    transform: none;
-  }
-}
-
-/* Short webviews and landscape screens need room for copy to scroll. */
-@media (max-width: 900px) and (max-height: 740px), (max-height: 540px) {
-  :root {
-    --compact-gutter: clamp(18px, 6vw, 40px);
-    --compact-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .day-header {
-    height: 64px;
-    padding-inline: var(--compact-gutter);
-    background: linear-gradient(#0a1425f5, #0a1425c8 70%, transparent);
-  }
-
   .day-story {
     --chapter-flow: 1;
-    padding-bottom: var(--compact-bottom);
+    padding-bottom: 16px;
   }
 
   .story-chapter {
@@ -1613,7 +1606,7 @@ h2 span {
     display: flex;
     flex-direction: column;
     min-height: inherit;
-    padding: 78px var(--compact-gutter) var(--compact-bottom);
+    padding: calc(var(--compact-header) + 12px) var(--compact-gutter) 24px;
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -1647,6 +1640,11 @@ h2 span {
     font-size: clamp(38px, 11vw, 54px);
   }
 
+  .collection-heading {
+    /* The fixed camera puts the plinths near the lower third of the viewport. */
+    min-height: max(120px, calc(67svh - var(--compact-header) - 42px));
+  }
+
   .collection-heading h2 {
     padding: 0;
   }
@@ -1669,8 +1667,9 @@ h2 span {
 
   .collection-controls {
     position: static;
+    width: min(100%, max(300px, 76svh));
+    align-self: center;
     column-gap: 12px;
-    margin-top: clamp(120px, 30svh, 200px);
   }
 
   .collection .chapter-bottom {
@@ -1702,6 +1701,10 @@ h2 span {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  .scene-stage[data-chapter='4'] .scene-fallback {
+    transform: translateY(var(--gallery-scroll, 0px));
   }
 
   .scene-stage[data-chapter='3']:after {

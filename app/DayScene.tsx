@@ -25,7 +25,8 @@ type Controls = {
   selected: number;
 };
 type Props = {
-  progress: RefObject<number>;
+  active: number;
+  storyPosition: RefObject<{ progress: number; galleryScroll: number }>;
   controls: RefObject<Controls>;
   onOpenWork: () => void;
 };
@@ -47,7 +48,12 @@ const fallback = [
 ];
 const companyNames = journey.map(({ company }) => company);
 
-export default function DayScene({ progress, controls, onOpenWork }: Props) {
+export default function DayScene({
+  active,
+  storyPosition,
+  controls,
+  onOpenWork,
+}: Props) {
   const host = useRef<HTMLDivElement>(null),
     open = useRef(onOpenWork);
   useLayoutEffect(() => {
@@ -55,7 +61,6 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
   }, [onOpenWork]);
   const [loaded, setLoaded] = useState<boolean[]>(Array(5).fill(false));
   const [failed, setFailed] = useState(false);
-  const [active, setActive] = useState(0);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let disposed = false,
@@ -215,33 +220,6 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           light.target.position.set(x, 0, 0);
           collectionLights.add(light, light.target);
         }
-        // Render both chapters only during the dissolve; stay at one scene render otherwise.
-        const targetA = new T.WebGLRenderTarget(1, 1, {
-            type: T.HalfFloatType,
-          }),
-          targetB = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
-        const composite = new T.Scene(),
-          flatCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-        const blendMaterial = new T.ShaderMaterial({
-          uniforms: {
-            a: { value: targetA.texture },
-            b: { value: targetB.texture },
-            blend: { value: 0 },
-          },
-          vertexShader:
-            'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}',
-          fragmentShader:
-            'uniform sampler2D a; uniform sampler2D b; uniform float blend; varying vec2 vUv; void main(){vec4 ca=texture2D(a,vUv);vec4 cb=texture2D(b,vUv);gl_FragColor=mix(ca,cb,blend); \n#include <tonemapping_fragment>\n#include <colorspace_fragment> }',
-          depthTest: false,
-          depthWrite: false,
-          toneMapped: true,
-        });
-        // Shader chunks must start on their own line.
-        blendMaterial.fragmentShader = blendMaterial.fragmentShader
-          .replace(' #include', '\n#include')
-          .replace('> }', '>\n}');
-        const quad = new T.Mesh(new T.PlaneGeometry(2, 2), blendMaterial);
-        composite.add(quad);
         const loadedModels: Three.Object3D[] = [];
         const keys = new Map<string, { obj: Three.Object3D; y: number }>();
         let screenMesh: Three.Mesh | undefined;
@@ -676,13 +654,13 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
             }
           });
         };
-        const first = Math.min(5, Math.floor(progress.current));
+        const first = Math.min(5, Math.floor(storyPosition.current.progress));
         request(first);
 
         const raycaster = new T.Raycaster(),
           pointer = new T.Vector2();
         const click = (e: MouseEvent) => {
-          if (progress.current > 0.62 || !screenMesh) return;
+          if (storyPosition.current.progress > 0.62 || !screenMesh) return;
           const rect = renderer.domElement.getBoundingClientRect();
           pointer.set(
             ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -692,7 +670,7 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           if (raycaster.intersectObject(screenMesh).length) open.current();
         };
         const move = (e: MouseEvent) => {
-          if (progress.current > 0.62 || !screenMesh) {
+          if (storyPosition.current.progress > 0.62 || !screenMesh) {
             renderer.domElement.style.cursor = 'default';
             return;
           }
@@ -721,9 +699,6 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           renderer.setSize(w, h);
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
-          const pr = renderer.getPixelRatio();
-          targetA.setSize(w * pr, h * pr);
-          targetB.setSize(w * pr, h * pr);
         };
         size();
         const resize = new ResizeObserver(size);
@@ -731,7 +706,7 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         let elapsed = 0,
           last = 0,
-          current = progress.current,
+          cameraProgress = 0,
           focus = 0,
           watchTurn = 0,
           lift = 0,
@@ -807,7 +782,7 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
         ];
         const aim = new T.Vector3(),
           position = new T.Vector3();
-        function configure(index: number, u: number) {
+        function configure(index: number, u: number, galleryScroll: number) {
           const s = controls.current,
             mobile = el.clientWidth < 901;
           const t = reduced.matches || !s.playing ? 0.22 : u;
@@ -912,7 +887,8 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
                       : 0.23
                 : index === 4
                   ? 0
-                  : 0.04),
+                  : 0.04) +
+              galleryScroll,
             w,
             h,
           );
@@ -946,20 +922,25 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           last = time;
           const s = controls.current;
           if (s.playing && !reduced.matches) elapsed += dt;
-          current = reduced.matches
-            ? progress.current
-            : T.MathUtils.lerp(
-                current,
-                progress.current,
-                1 - Math.exp(-dt * 9),
-              );
-          const index = Math.min(5, Math.floor(current)),
-            u = current - index;
+          const { progress: positionInStory, galleryScroll } =
+            storyPosition.current;
+          const index = Math.min(5, Math.floor(positionInStory));
+          const chapterProgress = positionInStory - index;
+          // Only smooth movement within a chapter. A new chapter gets its own
+          // scene immediately, even when an anchor jump skips several chapters.
           if (index !== lastActive) {
-            setActive(index);
+            cameraProgress = chapterProgress;
             lastActive = index;
             request(index);
             request(index + 1);
+          } else {
+            cameraProgress = reduced.matches
+              ? chapterProgress
+              : T.MathUtils.lerp(
+                  cameraProgress,
+                  chapterProgress,
+                  1 - Math.exp(-dt * 9),
+                );
           }
           focus = T.MathUtils.lerp(focus, Number(s.courtside), 0.07);
           lift = reduced.matches
@@ -983,9 +964,8 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
                 key.y -
                 Math.sin((((elapsed % 12) * 3.6) % 1) * Math.PI) * 0.065;
           }
-          if (index === 2 || (index === 1 && u > 0.7)) animateSquash(elapsed);
-          if (index === 3 || (index === 2 && u > 0.7))
-            animateStadium(elapsed, lift);
+          if (index === 2) animateSquash(elapsed);
+          if (index === 3) animateStadium(elapsed, lift);
           figures.forEach((f, i) => {
             f.visible = i === s.figure;
             f.rotation.y = 0.16 + Math.sin(elapsed * 0.3) * 0.23;
@@ -1005,21 +985,8 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           platforms.forEach(
             (p, i) => (p.position.x = (i === 0 ? -1 : 1) * spacing),
           );
-          const blend = index < 5 ? T.MathUtils.smoothstep(u, 0.7, 1) : 0;
-          configure(index, u);
-          if (blend > 0.001) {
-            renderer.setRenderTarget(targetA);
-            renderer.render(scene, camera);
-            configure(index + 1, 0);
-            renderer.setRenderTarget(targetB);
-            renderer.render(scene, camera);
-            blendMaterial.uniforms.blend.value = blend;
-            renderer.setRenderTarget(null);
-            renderer.render(composite, flatCamera);
-          } else {
-            renderer.setRenderTarget(null);
-            renderer.render(scene, camera);
-          }
+          configure(index, cameraProgress, galleryScroll);
+          renderer.render(scene, camera);
         }
         function dispose(obj: Three.Object3D) {
           obj.traverse((o) => {
@@ -1045,10 +1012,6 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
           loadedModels.forEach(dispose);
           materialTextures.forEach((t) => t.dispose());
           codeTexture.dispose();
-          targetA.dispose();
-          targetB.dispose();
-          quad.geometry.dispose();
-          blendMaterial.dispose();
           env.dispose();
           pmrem.dispose();
           draco.dispose();
@@ -1065,7 +1028,7 @@ export default function DayScene({ progress, controls, onOpenWork }: Props) {
       disposed = true;
       cleanup();
     };
-  }, [attempt, controls, progress]);
+  }, [attempt, controls, storyPosition]);
   return (
     <div className="scene-stage" data-chapter={active}>
       {active < 5 && (!loaded[Math.min(active, 4)] || failed) && (

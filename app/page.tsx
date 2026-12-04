@@ -109,7 +109,7 @@ export default function Home() {
   }, [roof, active, muted, playing]);
   useEffect(() => () => audio.current?.dispose(), []);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const progress = useRef(0);
+  const storyPosition = useRef({ progress: 0, galleryScroll: 0 });
   const controls = useRef({
     playing,
     figure,
@@ -147,6 +147,9 @@ export default function Home() {
       ...document.querySelectorAll<HTMLElement>('.story-chapter'),
     ];
     const story = sections[0].parentElement;
+    const contents = sections.map((section) =>
+      section.querySelector<HTMLElement>('.chapter-content'),
+    );
     const usesFlowLayout = () =>
       story &&
       getComputedStyle(story).getPropertyValue('--chapter-flow').trim() === '1';
@@ -155,19 +158,26 @@ export default function Home() {
     const update = () => {
       raf = 0;
       const y = window.scrollY;
+      // A flowing chapter starts reading before its top reaches the viewport top.
+      const readingLine = flowLayout ? Math.min(innerHeight * 0.32, 200) : 0;
       let index = 0;
       sections.forEach((s, i) => {
-        if (y >= s.offsetTop - 2) index = i;
+        if (y + readingLine >= s.offsetTop - 2) index = i;
       });
       const section = sections[index];
       const u = Math.max(
         0,
-        Math.min(1, (y - section.offsetTop) / section.offsetHeight),
+        Math.min(0.999, (y - section.offsetTop) / section.offsetHeight),
       );
-      progress.current = index + u;
+      const galleryScroll =
+        flowLayout && index === 4 ? y - section.offsetTop : 0;
+      storyPosition.current = { progress: index + u, galleryScroll };
+      document.documentElement.style.setProperty(
+        '--gallery-scroll',
+        `${-galleryScroll}px`,
+      );
       setActive(index);
-      sections.forEach((s, i) => {
-        const copy = s.querySelector<HTMLElement>('.chapter-content');
+      contents.forEach((copy, i) => {
         if (!copy) return;
         if (flowLayout) {
           copy.style.removeProperty('opacity');
@@ -197,11 +207,14 @@ export default function Home() {
     raf = requestAnimationFrame(update);
     window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('resize', resize);
+    const sectionResize = new ResizeObserver(scroll);
+    sections.forEach((section) => sectionResize.observe(section));
     return () => {
       cancelAnimationFrame(motionFrame);
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', scroll);
       window.removeEventListener('resize', resize);
+      sectionResize.disconnect();
       media.removeEventListener('change', change);
     };
   }, []);
@@ -228,7 +241,8 @@ export default function Home() {
         </nav>
       </header>
       <DayScene
-        progress={progress}
+        active={active}
+        storyPosition={storyPosition}
         controls={controls}
         onOpenWork={() => setWork(true)}
       />
@@ -294,7 +308,7 @@ export default function Home() {
                 Moraine Lake, Banff{' '}
                 <a
                   className="terrain-credit"
-                  href="/terrain-credits.txt"
+                  href="/models/terrain-credits.txt"
                   target="_blank"
                   rel="noreferrer"
                   aria-label="Terrain data credits"
